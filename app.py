@@ -1247,6 +1247,35 @@ def get_models(make):
 for k, v in [("active_tab", "trip"), ("route_pts", []), ("active_azs", "OKKO"), ("nearby_list", [])]:
     if k not in st.session_state: st.session_state[k] = v
 
+
+def _ap_brand_badge(mk):
+    s = str(mk)
+    if not s or s.startswith("?") or s.startswith("-"):
+        return s
+    m = s.strip().lower()
+    icons = {
+        "mercedes-benz": "?", "bmw": "??", "audi": "?", "volkswagen": "??",
+        "toyota": "??", "lexus": "??", "skoda": "??", "renault": "??",
+        "peugeot": "??", "citroen": "??", "ford": "??", "opel": "?",
+        "hyundai": "??", "kia": "??", "nissan": "?", "mazda": "??",
+        "honda": "??", "volvo": "???", "porsche": "??", "ferrari": "??",
+        "lamborghini": "??", "tesla": "?", "zeekr": "?", "byd": "?",
+        "chevrolet": "?", "dodge": "??", "jeep": "???", "land rover": "??",
+        "mitsubishi": "??", "subaru": "?", "suzuki": "??", "fiat": "????",
+        "alfa romeo": "??", "jaguar": "??", "mini": "??", "smart": "?"
+    }
+    return f"{icons.get(m, '??')}  {s}"
+
+def _ap_logo_html(mk):
+    s = str(mk).strip()
+    if not s or s.startswith("?") or s.startswith("-"):
+        return ""
+    slug = s.lower().replace(" ", "-").replace("_", "-")
+    fixes = {"mercedes-benz": "mercedes-benz", "alfa romeo": "alfa-romeo", "aston martin": "aston-martin", "land rover": "land-rover", "rolls-royce": "rolls-royce"}
+    slug = fixes.get(s.lower(), slug)
+    u = f"https://githubusercontent.com{slug}.png"
+    return f"<div style='display:inline-flex;align-items:center;gap:10px;background:#1b2217;border:1px solid #65a30d;border-radius:10px;padding:6px 14px;margin:4px 0 8px 0;'><img src='{u}' onerror=\"this.style.display='none'\" style='height:32px;width:auto;object-fit:contain;'><b style='color:#d9f99d;font-size:15px;'>{s}</b></div>"
+
 ALL_MAKES = get_makes()
 l_col1, l_col2 = st.columns([3.5, 1])
 with l_col1: st.markdown("<div class='brand'><span class='brand-mark'>A</span><span>AUTO PRO<div class='brand-sub'>Планируй поездку проще</div></span></div>", unsafe_allow_html=True)
@@ -1351,8 +1380,10 @@ if st.session_state.active_tab == "trip":
     }
     c1, c2, c3, c4, c5 = st.columns([1, 1.1, 0.8, 1.25, 1.2])
     with c1:
-        sel_make = st.selectbox(f"Марка ({len(ALL_MAKES)-1})", ALL_MAKES, index=0, key="trip_make")
+        sel_make = st.selectbox(f"Марка ({len(ALL_MAKES)-1})", ALL_MAKES, index=0, format_func=_ap_brand_badge, key="trip_make")
     models_for_sel = get_models(sel_make)
+    _lh = _ap_logo_html(sel_make)
+    if _lh: st.markdown(_lh, unsafe_allow_html=True)
     with c2:
         sel_model = st.selectbox(f"Модель ({len(models_for_sel)})", models_for_sel, key=f"trip_model_{sel_make}")
     model_key = (sel_make, sel_model)
@@ -1379,7 +1410,7 @@ if st.session_state.active_tab == "trip":
         sel_rest = pre_facelift if model_year <= 2013 else facelift
     engine_map = detailed_generations[sel_rest] if detailed_generations else gens_map[sel_rest]
     with c4:
-        sel_eng = st.selectbox(L["eng"], list(engine_map), key=f"trip_engine_{sel_make}_{sel_model}_{sel_rest}")
+        sel_eng = st.selectbox(L["eng"], list(engine_map), format_func=_ap_enrich_eng, key=f"trip_engine_{sel_make}_{sel_model}_{sel_rest}")
     engine_profile = engine_map[sel_eng]
     gearbox_options = engine_profile["gearboxes"] if detailed_generations else (["Редуктор, 1 передача"] if engine_profile[0] == "Электро (кВт·ч)" else GENERIC_GEARBOXES)
     drive_options = engine_profile["drives"] if detailed_generations else ["Передний (FWD)", "Задний (RWD)", "Полный (AWD / 4×4)"]
@@ -1762,7 +1793,7 @@ elif st.session_state.active_tab == "tickets":
 elif st.session_state.active_tab == "customs":
     st.markdown(f"<div class='section-heading'>{L['t2']} <span style='color:#a6b1a6;font-weight:500'>· 1900–2026</span></div>", unsafe_allow_html=True)
     c1, c2, c3, c4 = st.columns(4)
-    with c1: c_make = st.selectbox("Марка авто", ALL_MAKES, key="cs_make")
+    with c1: c_make = st.selectbox("Марка авто", ALL_MAKES, format_func=_ap_brand_badge, key="cs_make")
     with c2: c_model = st.selectbox("Модель авто", get_models(c_make), key="cs_model")
     with c3: c_year = st.number_input("Год выпуска", 1900, 2026, 2018, 1, key="cs_year")
     c_gens = WORLD_CARS[c_make][c_model] if (c_make in WORLD_CARS and c_model in WORLD_CARS[c_make]) else GENS_STD
